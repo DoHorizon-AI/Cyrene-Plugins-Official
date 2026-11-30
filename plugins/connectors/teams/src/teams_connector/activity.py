@@ -20,6 +20,7 @@ from typing import Any
 
 from .service_url import ServiceUrlError, validate_bot_service_url
 
+_AAD_GROUP_FIELDS = ("aadGroupId", "aad_group_id")
 _MEDIA_TYPE = re.compile(r"^[A-Za-z0-9!#$&^_.+-]{1,127}/[A-Za-z0-9!#$&^_.+-]{1,127}$")
 
 
@@ -112,7 +113,7 @@ def normalize_activity(
         _get(conversation, "tenantId", "tenant_id"), limit=512
     )
     observed_tenant = _canonical_uuid(raw_tenant)
-    observed_team = _optional_text(_get(team, "id"), limit=512)
+    observed_team = None
     channel_id = _optional_text(_get(channel, "id"), limit=512)
     raw_conversation_id = _get(conversation, "id")
     conversation_id = _optional_text(raw_conversation_id, limit=512)
@@ -121,7 +122,11 @@ def normalize_activity(
     if observed_tenant is None or observed_tenant != tenant_id.lower():
         raise ActivityRejected("tenant_not_allowed")
     if is_personal:
-        if observed_team is not None or channel_id is not None:
+        if (
+            channel_id is not None
+            or _optional_text(_get(team, "id"), limit=512) is not None
+            or any(field in team for field in _AAD_GROUP_FIELDS)
+        ):
             raise ActivityRejected("invalid_personal_scope")
         conversation_id = _personal_conversation_id(
             raw_conversation_id,
@@ -132,11 +137,8 @@ def normalize_activity(
     else:
         if conversation_id is None or message_id is None:
             raise ActivityRejected("missing_conversation_identity")
-        if (
-            observed_team is None
-            or channel_id is None
-            or observed_team not in allowed_team_ids
-        ):
+        observed_team, team_allowed = _resolve_team_identity(team, allowed_team_ids)
+        if observed_team is None or channel_id is None or not team_allowed:
             raise ActivityRejected("team_or_channel_not_allowed")
 
     raw_service_url = _get(activity, "serviceUrl", "service_url")
@@ -218,6 +220,44 @@ def normalize_activity(
             }
         )
     return NormalizedTeamsActivity(payload=payload, trust=trust)
+
+
+def _resolve_team_identity(
+    team: Mapping[str, Any], allowed_team_ids: frozenset[str]
+) -> tuple[str | None, bool]:
+    """Prefer a validated Entra group ID and retain exact legacy matching.
+
+    Microsoft Teams channel IDs in ``team.id`` can be routing identifiers such
+    as ``19:...@thread.tacv2``. If the TeamInfo Entra group field is present,
+    it is authoritative and must be a UUID; malformed or unapproved values do
+    not fall back to the channel-local identifier.
+
+    中文：优先使用经过 UUID 校验的 Entra group ID；仅当 TeamInfo 没有该字段时，
+    才按旧行为对 ``team.id`` 做精确匹配。字段存在但无效或未授权时不降级。
+    """
+
+    aad_group_fields = tuple(field for field in _AAD_GROUP_FIELDS if field in team)
+    if aad_group_fields:
+        aad_group_ids: set[str] = set()
+        for field in aad_group_fields:
+            raw_aad_group_id = _optional_text(team[field], limit=512)
+            canonical_aad_group_id = _canonical_uuid(raw_aad_group_id)
+            if canonical_aad_group_id is None:
+                raise ActivityRejected("invalid_aad_group_id")
+            aad_group_ids.add(canonical_aad_group_id)
+        if len(aad_group_ids) != 1:
+            raise ActivityRejected("conflicting_aad_group_id")
+
+        observed_team = next(iter(aad_group_ids))
+        allowed_aad_group_ids = {
+            canonical_id
+            for allowed_id in allowed_team_ids
+            if (canonical_id := _canonical_uuid(allowed_id)) is not None
+        }
+        return observed_team, observed_team in allowed_aad_group_ids
+
+    observed_team = _optional_text(_get(team, "id"), limit=512)
+    return observed_team, observed_team in allowed_team_ids
 
 
 def normalize_personal_installation(

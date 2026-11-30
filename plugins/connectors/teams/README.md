@@ -40,6 +40,18 @@ timeout. The spool does not execute provider, model, Plugin, or Task logic.
 Within one verified Teams thread, a persisted monotonic enqueue sequence keeps
 later replies behind earlier unconfirmed events; independent threads may progress.
 
+For team authorization, the connector uses `channelData.team.aadGroupId` when
+Microsoft includes it. The Python Teams SDK exposes this as `aad_group_id` and
+serializes it as the JSON alias `aadGroupId`; it must parse as a UUID and match
+the configured allowlist. `channelData.team.id` can be a Teams routing ID such
+as `19:...@thread.tacv2`, so the connector uses its exact legacy allowlist
+comparison only when `aadGroupId` is absent. A present malformed or
+non-allowlisted AAD group is rejected without falling back to `team.id`.
+Authenticated rejections log only the fixed reason code and a small set of
+field-presence booleans, never IDs, message text, JWTs, or service URL values.
+See Microsoft's [TeamInfo reference](https://learn.microsoft.com/en-us/python/api/microsoft-teams-api/microsoft_teams.api.teaminfo?view=msteams-sdk-python-latest)
+and [Teams channel data guide](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/build-conversational-capability#teams-channel-data).
+
 Transient network/timeouts, HTTP 408/425/429, 5xx, and source-authentication
 401/403 responses retry with an exponential delay capped at five minutes. These
 retries do not exhaust into message deletion; the SQLite row/byte limits bound
@@ -78,6 +90,15 @@ verified owner task.
 确保网络超时不重复创建 Task。spool 不执行 provider、model、Plugin 或 Task 逻辑。
 同一已验证 Teams thread 使用持久单调入队序号；较早事件未确认时，后续 reply 不会越过，
 其他 thread 仍可继续投递。
+
+团队授权优先使用微软提供的 `channelData.team.aadGroupId`。Teams Python SDK 中对应
+属性为 `aad_group_id`，按 JSON alias 序列化为 `aadGroupId`；该值必须通过 UUID 校验并
+匹配配置 allowlist。`channelData.team.id` 可能是 `19:...@thread.tacv2` 形式的 Teams
+路由 ID，因此仅当 `aadGroupId` 缺失时才保留旧版 `team.id` 精确匹配。字段存在但格式错误
+或不在 allowlist 中时直接拒绝，不会回退到 `team.id`。已认证 activity 被拒时，日志只含固定
+原因码和有限字段存在性布尔值，不记录 ID、消息正文、JWT 或 service URL 值。
+详见微软 [TeamInfo API](https://learn.microsoft.com/en-us/python/api/microsoft-teams-api/microsoft_teams.api.teaminfo?view=msteams-sdk-python-latest)
+与 [Teams channel data 文档](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/build-conversational-capability#teams-channel-data)。
 
 网络/timeout、HTTP 408/425/429、5xx 以及 source-authentication 401/403 使用指数退避，
 最长间隔五分钟。不会因为重试次数耗尽而删除消息；SQLite 行数/字节上限负责限制存储，队列满时

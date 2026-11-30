@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import logging
 import os
+from collections.abc import Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -49,6 +51,8 @@ from .navigator import (  # noqa: E402
     NavigatorAdmissionUnavailable,
     NavigatorEventClient,
 )
+
+log = logging.getLogger("teams_connector.ingress")
 
 
 @dataclass
@@ -353,9 +357,10 @@ async def build_ingress_service(
                 allowed_team_ids=settings.allowed_team_ids,
                 personal_chat_enabled=settings.personal_chat_enabled,
             )
-        except ActivityRejected:
+        except ActivityRejected as exc:
             # Authenticated messages outside the configured tenant/scope or bot
             # echoes are ignored; they must not create Navigator work.
+            _log_activity_rejection(activity_data, exc.reason)
             return
 
         await forward_event(normalized.as_event())
@@ -420,6 +425,55 @@ async def build_ingress_service(
         delivery_spool=delivery_spool,
         delivery_worker=delivery_worker,
     )
+
+
+def _log_activity_rejection(activity: Any, reason: str) -> None:
+    """Log a fixed rejection code and bounded field-presence diagnostics only.
+
+    中文：只记录固定拒绝码和有限字段存在性，不记录消息、ID、JWT 或 service URL。
+    """
+
+    activity_map = _as_mapping(activity)
+    channel_data = _as_mapping(_get(activity_map, "channelData", "channel_data"))
+    team = _as_mapping(_get(channel_data, "team"))
+    channel = _as_mapping(_get(channel_data, "channel"))
+    tenant = _as_mapping(_get(channel_data, "tenant"))
+    conversation = _as_mapping(_get(activity_map, "conversation"))
+    sender = _as_mapping(_get(activity_map, "from", "from_"))
+    log.warning(
+        "teams_activity_rejected reason=%s has_tenant_id=%s has_team_id=%s "
+        "has_aad_group_id=%s has_channel_id=%s has_actor_aad_id=%s "
+        "has_service_url=%s",
+        reason,
+        _has_any_field(tenant, "id")
+        or _has_any_field(conversation, "tenantId", "tenant_id"),
+        _has_any_field(team, "id"),
+        _has_any_field(team, "aadGroupId", "aad_group_id"),
+        _has_any_field(channel, "id"),
+        _has_any_field(sender, "aadObjectId", "aad_object_id"),
+        _has_any_field(activity_map, "serviceUrl", "service_url"),
+    )
+
+
+def _as_mapping(value: Any) -> Mapping[str, Any]:
+    """Return a mapping for fixed-field diagnostics without serializing input."""
+
+    return value if isinstance(value, Mapping) else {}
+
+
+def _get(value: Mapping[str, Any], *fields: str) -> Any:
+    """Read a known camelCase/snake_case field without exposing its value."""
+
+    for field in fields:
+        if field in value:
+            return value[field]
+    return None
+
+
+def _has_any_field(value: Mapping[str, Any], *fields: str) -> bool:
+    """Report only whether one of a small fixed set of fields is present."""
+
+    return any(field in value for field in fields)
 
 
 async def _run() -> None:
