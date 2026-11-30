@@ -5276,8 +5276,8 @@
       "kind": "file",
       "mode": "100644",
       "path": "runtime/dotnet-native-aot/Cyrene.Provider.Gemini/GeminiVendorAdapter.cs",
-      "sha256": "039c8fa0f9ce35170bdbd4321823eab97206017f362db43efaf41c69b7577584",
-      "size_bytes": 21434
+      "sha256": "be4dd2333091e9b2e500f8991d5ad120b21895ac29e1f97466c34f44cc3eb223",
+      "size_bytes": 21413
     },
     {
       "kind": "file",
