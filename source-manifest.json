@@ -3182,6 +3182,13 @@
     {
       "kind": "file",
       "mode": "100644",
+      "path": "plugins/providers/github-issues/tests/test_direct_runtime.py",
+      "sha256": "c52c94837d6269f194593f9dfe3f2ec6323d22a1adcb774697b4b786aa570338",
+      "size_bytes": 8614
+    },
+    {
+      "kind": "file",
+      "mode": "100644",
       "path": "plugins/providers/github-issues/tests/test_github_issues_direct_runtime.py",
       "sha256": "821e59dbe25dd1bb711fb91c9ecfbbd7b6ff26ca40e16d30364aad8bac0b64d3",
       "size_bytes": 10619
