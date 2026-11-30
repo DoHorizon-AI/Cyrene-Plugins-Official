@@ -24,6 +24,9 @@ from teams_connector.activity import (
 BOT_APP_ID = "11111111-1111-4111-8111-111111111111"
 TENANT_ID = "22222222-2222-4222-8222-222222222222"
 ACTOR_ID = "33333333-3333-4333-8333-333333333333"
+OWNER_AAD_ID = "44444444-4444-4444-8444-444444444444"
+AAD_GROUP_ID = "628896ad-90e6-461c-9d35-33ffeba77160"
+OTHER_AAD_GROUP_ID = "55555555-5555-4555-8555-555555555555"
 TEAM_ID = "19:team-thread@thread.tacv2"
 CHANNEL_ID = "19:channel-id@thread.tacv2"
 CONVERSATION_ID = "19:channel-conversation@thread.tacv2"
@@ -63,7 +66,7 @@ def _activity(**overrides):
     return value
 
 
-def _normalize(value):
+def _normalize(value, *, allowed_team_ids=frozenset({TEAM_ID})):
     """Normalize using the single allowed test tenant and team.
 
     中文：使用单一允许租户和团队完成归一化。
@@ -73,7 +76,7 @@ def _normalize(value):
         value,
         bot_app_id=BOT_APP_ID,
         tenant_id=TENANT_ID,
-        allowed_team_ids=frozenset({TEAM_ID}),
+        allowed_team_ids=allowed_team_ids,
     )
 
 
@@ -229,6 +232,15 @@ def test_personal_message_requires_bounded_a_prefix_conversation_id(conversation
             "team_or_channel_not_allowed",
         ),
         ({"from": {"id": "29:actor"}}, "missing_stable_actor_id"),
+        (
+            {
+                "channelData": {
+                    "tenant": {"id": TENANT_ID},
+                    "team": {"aadGroupId": AAD_GROUP_ID},
+                }
+            },
+            "invalid_personal_scope",
+        ),
         (
             {
                 "channelData": {
@@ -434,6 +446,117 @@ def test_personal_installation_rejects_disabled_or_nonpersonal_install():
             tenant_id=TENANT_ID,
             personal_chat_enabled=True,
         )
+
+
+def test_team_info_aad_group_id_is_canonical_for_real_teams_activity_shape():
+    """Prefer TeamInfo.aadGroupId over the channel-local ``19:...`` team ID.
+
+    中文：真实 Teams activity 同时含路由 team ID 和 Entra group UUID 时，
+    后者作为授权身份。
+    """
+
+    activity = _activity(
+        **{
+            "from": {
+                "id": "29:owner",
+                "aadObjectId": OWNER_AAD_ID,
+                "name": "Owner",
+            },
+            "channelData": {
+                "tenant": {"id": TENANT_ID},
+                "team": {"id": TEAM_ID, "aadGroupId": AAD_GROUP_ID},
+                "channel": {"id": CHANNEL_ID},
+            },
+        }
+    )
+
+    event = _normalize(activity, allowed_team_ids=frozenset({AAD_GROUP_ID}))
+
+    assert event.payload["sender_id"] == OWNER_AAD_ID
+    assert event.trust["team_id"] == AAD_GROUP_ID
+    facts = {
+        fact["name"]: fact["value"]
+        for fact in event.payload["vendor_extension"]["facts"]
+    }
+    assert facts["team_id"] == AAD_GROUP_ID
+
+
+def test_team_info_snake_case_aad_group_alias_is_supported():
+    """Accept the SDK's Python attribute alias when activities are not dumped first.
+
+    中文：activity 直接以 SDK Python 属性名传入时也识别 aad_group_id。
+    """
+
+    activity = _activity(
+        **{
+            "channelData": {
+                "tenant": {"id": TENANT_ID},
+                "team": {"id": TEAM_ID, "aad_group_id": AAD_GROUP_ID},
+                "channel": {"id": CHANNEL_ID},
+            }
+        }
+    )
+
+    event = _normalize(activity, allowed_team_ids=frozenset({AAD_GROUP_ID}))
+
+    assert event.trust["team_id"] == AAD_GROUP_ID
+
+
+@pytest.mark.parametrize(
+    ("aad_group_id", "reason"),
+    [
+        (OTHER_AAD_GROUP_ID, "team_or_channel_not_allowed"),
+        ("not-a-uuid", "invalid_aad_group_id"),
+        (None, "invalid_aad_group_id"),
+    ],
+)
+def test_present_aad_group_id_never_falls_back_to_an_allowlisted_route_id(
+    aad_group_id, reason
+):
+    """Do not use channelData.team.id if a present AAD group is bad or unapproved.
+
+    中文：aadGroupId 存在但无效或未授权时，不得回退放行 allowlisted 的路由 ID。
+    """
+
+    activity = _activity(
+        **{
+            "channelData": {
+                "tenant": {"id": TENANT_ID},
+                "team": {"id": TEAM_ID, "aadGroupId": aad_group_id},
+                "channel": {"id": CHANNEL_ID},
+            }
+        }
+    )
+
+    with pytest.raises(ActivityRejected) as error:
+        _normalize(activity, allowed_team_ids=frozenset({TEAM_ID}))
+
+    assert error.value.reason == reason
+
+
+def test_legacy_activity_without_aad_group_keeps_exact_team_id_allowlist():
+    """Retain exact legacy allowlisting only when TeamInfo omits aadGroupId.
+
+    中文：TeamInfo 缺少 aadGroupId 时仅保留原有 team.id 精确匹配。
+    """
+
+    event = _normalize(_activity())
+    assert event.trust["team_id"] == TEAM_ID
+
+    with pytest.raises(ActivityRejected) as error:
+        _normalize(
+            _activity(
+                **{
+                    "channelData": {
+                        "tenant": {"id": TENANT_ID},
+                        "team": {"id": TEAM_ID.upper()},
+                        "channel": {"id": CHANNEL_ID},
+                    }
+                }
+            )
+        )
+
+    assert error.value.reason == "team_or_channel_not_allowed"
 
 
 def test_reply_without_mention_keeps_root_thread_and_direct_parent():

@@ -1643,8 +1643,8 @@
       "kind": "file",
       "mode": "100644",
       "path": "plugins/connectors/im/src/qq_connector/qqnt_direct_operations.py",
-      "sha256": "e6a459bcd1c3acd2bd115f1994f27ca4abfb32a4c824e00736862e160ab9ad69",
-      "size_bytes": 44172
+      "sha256": "1a6065daf29d32231da3300ab2e03f68993474185ca4e61a08267aee72da9588",
+      "size_bytes": 44152
     },
     {
       "kind": "file",
@@ -1965,8 +1965,8 @@
       "kind": "file",
       "mode": "100644",
       "path": "plugins/connectors/teams/README.md",
-      "sha256": "57cc495a02ff0e9648544c2ee8a450cfcca0e709d7b5023b44695ad5acba9444",
-      "size_bytes": 18887
+      "sha256": "ff7cb67f6b94a32565cb1d6da9a8353feb4a22c47dfd6d1fb06c210887c9b1f9",
+      "size_bytes": 20824
     },
     {
       "kind": "file",
@@ -2056,8 +2056,8 @@
       "kind": "file",
       "mode": "100644",
       "path": "plugins/connectors/teams/src/teams_connector/activity.py",
-      "sha256": "c38801d726f7f308b9a1a4a1dd01020279e9c700e186877866e2a3ac6a61c6a5",
-      "size_bytes": 23783
+      "sha256": "0e45cea1b06b53d202c2eee9cac1415ccb727187b08234fe51c3063463a04f3e",
+      "size_bytes": 25666
     },
     {
       "kind": "file",
@@ -2084,8 +2084,8 @@
       "kind": "file",
       "mode": "100644",
       "path": "plugins/connectors/teams/src/teams_connector/ingress.py",
-      "sha256": "2eb416243355fc3d953e6b2c4f5db1912e450b9492209c3ed1856e9f4997678b",
-      "size_bytes": 16548
+      "sha256": "32947a4dba623e06787a5a83d4c6b425ad064489659000d57406b83ca971f5bb",
+      "size_bytes": 18613
     },
     {
       "kind": "file",
@@ -2126,8 +2126,8 @@
       "kind": "file",
       "mode": "100644",
       "path": "plugins/connectors/teams/tests/test_activity.py",
-      "sha256": "af976a4c4b88b3bc83cc8f706d5c637470361d0d545d6376157c4dc0b34148e3",
-      "size_bytes": 26525
+      "sha256": "75a0225770b0da99c2184003b605f20628c2ab2b1bb3f60a41452ba69e2f1fc0",
+      "size_bytes": 30369
     },
     {
       "kind": "file",
@@ -2161,8 +2161,8 @@
       "kind": "file",
       "mode": "100644",
       "path": "plugins/connectors/teams/tests/test_ingress.py",
-      "sha256": "9a9a56551ab5bba73dda363c3986ccf6cde9da98bd1c3151b8548816f363060b",
-      "size_bytes": 40858
+      "sha256": "18ce7caf75e963438a12a4fdff5d97450c00645e777372168430828fdb28cc7c",
+      "size_bytes": 42703
     },
     {
       "kind": "file",
@@ -3176,8 +3176,8 @@
       "kind": "file",
       "mode": "100644",
       "path": "plugins/providers/github-issues/src/github_issues_provider/vendor_cli.py",
-      "sha256": "9d2239522a3a45b23451feae753e988b14eaea5e732c7775f33a6ec17df6dddb",
-      "size_bytes": 6368
+      "sha256": "a06d1d7592143564df0788788adc9147050e5500f62679c3cbad41441d1fd342",
+      "size_bytes": 6352
     },
     {
       "kind": "file",
@@ -5276,8 +5276,8 @@
       "kind": "file",
       "mode": "100644",
       "path": "runtime/dotnet-native-aot/Cyrene.Provider.Gemini/GeminiVendorAdapter.cs",
-      "sha256": "039c8fa0f9ce35170bdbd4321823eab97206017f362db43efaf41c69b7577584",
-      "size_bytes": 21434
+      "sha256": "be4dd2333091e9b2e500f8991d5ad120b21895ac29e1f97466c34f44cc3eb223",
+      "size_bytes": 21413
     },
     {
       "kind": "file",

@@ -457,7 +457,7 @@ public sealed class GeminiVendorAdapter : IModelCapability, IEmbeddingCapability
     {
         if (string.IsNullOrWhiteSpace(json))
         {
-            return JsonDocument.Parse("{}").RootElement.Clone();
+            return JsonElement.Parse("{}");
         }
         JsonElement element;
         try

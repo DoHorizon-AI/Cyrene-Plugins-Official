@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import json
+import logging
 import sqlite3
 import threading
 import time
@@ -35,6 +36,7 @@ TEAM_ID = "19:team@thread.tacv2"
 CHANNEL_ID = "19:channel@thread.tacv2"
 CONVERSATION_ID = "19:conversation@thread.tacv2"
 SERVICE_URL = f"https://smba.trafficmanager.net/amer/{TENANT_ID}/"
+OTHER_AAD_GROUP_ID = "55555555-5555-4555-8555-555555555555"
 
 
 class AdmissionNavigator:
@@ -254,6 +256,57 @@ async def test_teams_ack_waits_for_navigator_admission_and_retry_reuses_message_
     assert navigator.events[0]["trust"]["service_url"] == SERVICE_URL
     assert navigator.events[1]["trust"]["message_id"] == "1749000000000"
     assert navigator.closed is True
+
+
+@pytest.mark.asyncio
+async def test_rejected_activity_logs_only_reason_and_field_presence(
+    monkeypatch, caplog
+):
+    """Diagnose an authenticated scope rejection without exposing activity data.
+
+    中文：记录鉴权成功但范围被拒的原因与字段存在性，不泄露 activity 敏感数据。
+    """
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    _install_test_jwks(monkeypatch, private_key)
+    navigator = AdmissionNavigator()
+    service = await build_ingress_service(_settings(), navigator=navigator)
+    token = _service_token(private_key)
+    rejected_activity = _activity()
+    rejected_activity["channelData"]["team"]["aadGroupId"] = OTHER_AAD_GROUP_ID
+    caplog.set_level(logging.WARNING, logger="teams_connector.ingress")
+    try:
+        with TestClient(service.http_app) as client:
+            response = client.post(
+                "/api/messages",
+                json=rejected_activity,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+    finally:
+        await service.close()
+
+    assert response.status_code == 200
+    assert navigator.events == []
+    records = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "teams_connector.ingress"
+    ]
+    assert records == [
+        "teams_activity_rejected reason=team_or_channel_not_allowed "
+        "has_tenant_id=True has_team_id=True has_aad_group_id=True "
+        "has_channel_id=True has_actor_aad_id=True has_service_url=True"
+    ]
+    for sensitive_value in (
+        TEAM_ID,
+        CHANNEL_ID,
+        OTHER_AAD_GROUP_ID,
+        ACTOR_ID,
+        SERVICE_URL,
+        token,
+        "@Cyrene inspect",
+    ):
+        assert sensitive_value not in caplog.text
 
 
 @pytest.mark.asyncio
